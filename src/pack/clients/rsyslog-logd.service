@@ -1,0 +1,15 @@
+[Unit]
+Description=rsyslog: application logs to logd
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStartPre=/usr/bin/mkdir -p /var/lib/rsyslog/logd
+ExecStart=/usr/sbin/rsyslogd -n -f /etc/rsyslog-logd.conf -i NONE
+Restart=always
+RestartSec=5
+UMask=0066
+LimitNOFILE=16384
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>logd</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/firago-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+<main id="login" class="login" hidden>
+  <form id="login-form" autocomplete="on">
+    <h1>logd</h1>
+    <p id="login-domain" class="hint" hidden>Your name and password of Windows</p>
+    <label for="login-user">User name</label>
+    <input id="login-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="login-pass">Password</label>
+    <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">Log in</button>
+    <button class="plain lang" type="button"></button>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <aside class="cab" id="cab" aria-label="Servers and applications">
+    <div class="brand"><b>logd</b><span class="only-narrow"><button class="plain lang" type="button"></button><button id="cab-close" class="plain" type="button" aria-label="Close the list">Close</button></span></div>
+    <div class="cab-find"><input id="tree-find" type="search" placeholder="Server or application" aria-label="Find a server or application"></div>
+    <div id="tree" class="tree"></div>
+  </aside>
+
+  <div class="work">
+    <header class="top">
+      <button id="cab-open" class="plain only-narrow" type="button">Servers</button>
+      <nav id="nav">
+        <a href="#/live" data-page="live">Live</a>
+        <a href="#/search" data-page="search">Search</a>
+        <a href="#/errors" data-page="errors">Errors</a>
+        <a href="#/alerts" data-page="alerts"><span>Alerts</span><b id="badge" class="badge" hidden></b></a>
+        <a href="#/settings" data-page="settings">Settings</a>
+      </nav>
+      <div class="top-state" id="top-state" role="status"></div>
+      <button class="plain lang" type="button"></button>
+      <button id="theme" class="plain" type="button"></button>
+      <button id="who" class="plain who" type="button" title="Change password"></button>
+      <button id="logout" class="plain" type="button">Log out</button>
+    </header>
+
+    <section id="page-live" class="page live" hidden>
+      <div class="filters">
+        <fieldset class="levels" data-f="lv"><legend class="sr">Level</legend></fieldset>
+        <label class="field text"><span>Contains</span><input id="f-q" data-f="q" type="search" spellcheck="false" autocomplete="off" title="Several words: all of them must be there. &quot;In quotes&quot;: exactly this. a | b: one of them."></label>
+        <label class="check" title="The text is a regular expression"><input data-f="re" type="checkbox"><span>Regex</span></label>
+        <label class="field text"><span>Excludes</span><input id="f-x" data-f="x" type="search" spellcheck="false" autocomplete="off"></label>
+        <label class="field sel"><span>Facility</span><select data-f="fac"><option value="">All</option></select></label>
+        <span data-f="g" class="chip" hidden></span>
+        <button id="pause" type="button" class="primary">Pause</button>
+      </div>
+      <div class="paper-wrap">
+        <div id="paper" class="paper" tabindex="0" role="log" aria-label="Log lines" aria-live="off"><div id="sheet" class="sheet"></div></div>
+        <div id="empty" class="empty" hidden></div>
+        <button id="resume" class="resume" type="button" hidden></button>
+        <aside id="detail" class="detail" hidden aria-label="Details of the line"></aside>
+      </div>
+      <footer class="foot">
+        <div id="foot" class="foot-state"></div>
+        <label class="check" title="The line exactly as it is in the log file"><input id="f-raw" type="checkbox"><span>Full line</span></label>
+        <label class="check"><input id="f-fold" type="checkbox"><span>Fold stack traces</span></label>
+        <button id="clear" class="plain" type="button">Clear screen</button>
+      </footer>
+    </section>
+
+    <section id="page-search" class="page search" hidden>
+      <form id="ask" class="ask">
+        <input id="s-q" data-f="q" type="search" spellcheck="false" autocomplete="off" aria-label="Search text" placeholder="Words, &quot;exactly this&quot;, one | another" title="Several words: all of them must be there. &quot;In quotes&quot;: exactly this. a | b: one of them. A number or an id must be complete; 7203* also finds parts.">
+        <label class="check" title="The text is a regular expression"><input data-f="re" type="checkbox"><span>Regex</span></label>
+        <select id="s-time" aria-label="Time"></select>
+        <button type="submit" class="primary">Search</button>
+      </form>
+      <div id="s-dates" class="dates" hidden>
+        <label class="field"><span>From</span><input id="s-from" type="text" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span>To</span><input id="s-to" type="text" spellcheck="false" autocomplete="off"></label>
+      </div>
+      <div class="filters">
+        <fieldset class="levels" data-f="lv"><legend class="sr">Level</legend></fieldset>
+        <label class="field text"><span>Excludes</span><input id="s-x" data-f="x" type="search" spellcheck="false" autocomplete="off"></label>
+        <label class="field sel"><span>Facility</span><select data-f="fac"><option value="">All</option></select></label>
+        <span data-f="g" class="chip" hidden></span>
+        <select id="s-saved" class="saved-list" aria-label="Saved searches" hidden></select>
+      </div>
+      <div id="hist" class="hist" role="img" aria-label="Records over time"></div>
+      <div class="found">
+        <b id="s-count" role="status"></b><span id="s-state"></span>
+        <button id="s-stop" type="button" hidden></button>
+        <span class="grow"></span>
+        <button id="s-wider" type="button" class="primary" title="Three times as much time around the same moment">Zoom out</button>
+        <button id="s-alert" type="button" class="primary" title="Tells you when such records arrive">Alert</button>
+        <button id="s-save" type="button" class="primary">Save search</button>
+        <button id="s-export" type="button" class="primary">Export</button>
+      </div>
+      <p id="s-note" class="note" hidden></p>
+      <div class="paper-wrap">
+        <div id="s-paper" class="paper dated" tabindex="0" role="log" aria-label="Log lines" aria-live="off"><div id="s-sheet" class="sheet"></div></div>
+        <div id="s-empty" class="empty" hidden></div>
+        <aside id="s-detail" class="detail" hidden aria-label="Details of the line"></aside>
+      </div>
+      <footer class="foot">
+        <div id="s-foot" class="foot-state"></div>
+        <label class="check"><input id="s-old" type="checkbox"><span>Oldest first</span></label>
+        <label class="check" title="The line exactly as it is in the log file"><input id="s-raw" type="checkbox"><span>Full line</span></label>
+        <label class="check"><input id="s-fold" type="checkbox"><span>Fold stack traces</span></label>
+      </footer>
+    </section>
+
+    <section id="page-near" class="page near" hidden>
+      <div class="found">
+        <button id="n-back" type="button">Back</button>
+        <b id="n-title"></b>
+        <span class="grow"></span>
+        <fieldset id="n-scope" class="levels scope"><legend class="sr">Which lines</legend>
+          <label><input type="radio" name="scope" value="app"><span id="n-app"></span></label>
+          <label><input type="radio" name="scope" value="all"><span id="n-host"></span></label>
+        </fieldset>
+      </div>
+      <div class="paper-wrap">
+        <div id="n-paper" class="paper dated" tabindex="0" role="log" aria-label="Log lines" aria-live="off"><div id="n-sheet" class="sheet"></div></div>
+        <div id="n-empty" class="empty" hidden></div>
+        <aside id="n-detail" class="detail" hidden aria-label="Details of the line"></aside>
+      </div>
+      <footer class="foot">
+        <div id="n-foot" class="foot-state"></div>
+        <label class="check" title="The line exactly as it is in the log file"><input id="n-raw" type="checkbox"><span>Full line</span></label>
+        <label class="check"><input id="n-fold" type="checkbox"><span>Fold stack traces</span></label>
+      </footer>
+    </section>
+
+    <section id="page-errors" class="page errors" hidden>
+      <form id="e-ask" class="ask">
+        <input id="e-text" type="search" spellcheck="false" autocomplete="off" aria-label="Find in the errors" placeholder="Text, class or place in the code">
+        <select id="e-time" aria-label="Time"></select>
+        <select id="e-sort" aria-label="Order"><option value="">Most frequent first</option><option value="last">Last seen first</option><option value="new">Newest kind first</option></select>
+      </form>
+      <div id="e-hist" class="hist" role="img" aria-label="Errors over time"></div>
+      <div class="found">
+        <b id="e-count" role="status"></b><span id="e-state"></span>
+        <span class="grow"></span>
+        <label class="check"><input id="e-new" type="checkbox"><span>Only new ones</span></label>
+        <label class="check"><input id="e-quiet" type="checkbox"><span id="e-quiet-text">Also ignored</span></label>
+      </div>
+      <div class="paper-wrap">
+        <div id="e-list" class="kinds" tabindex="0" aria-label="Kinds of errors"></div>
+        <div id="e-empty" class="empty" hidden></div>
+        <aside id="e-detail" class="detail wide" hidden aria-label="Details of the error"></aside>
+      </div>
+    </section>
+
+    <section id="page-alerts" class="page alerts" hidden>
+      <div class="paper-wrap">
+        <div id="a-list" class="events" tabindex="0"></div>
+        <aside id="a-detail" class="detail wide" hidden aria-label="Details of the alert"></aside>
+      </div>
+    </section>
+
+    <section id="page-settings" class="page settings" hidden>
+      <nav class="sub" id="sub">
+        <a href="#/settings/retention" data-sub="retention">Retention</a>
+        <a href="#/settings/hosts" data-sub="hosts">Servers</a>
+        <a href="#/settings/alerts" data-sub="alerts">Alerts</a>
+        <a href="#/settings/channels" data-sub="channels">Notifications</a>
+        <a href="#/settings/exceptions" data-sub="exceptions">Exceptions</a>
+        <a href="#/settings/users" data-sub="users">Users</a>
+        <a href="#/settings/domain" data-sub="domain">Active Directory</a>
+        <a href="#/settings/status" data-sub="status">Status</a>
+      </nav>
+      <div id="settings-body" class="settings-body"></div>
+    </section>
+  </div>
+</div>
+
+<dialog id="dialog"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

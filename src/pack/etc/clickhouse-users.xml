@@ -1,0 +1,15 @@
+<!-- logd: /etc/clickhouse-server/users.d/logd.xml. The password itself is in /etc/logd/clickhouse.pass -->
+<clickhouse>
+    <users>
+        <logd>
+            <password_sha256_hex>@HASH@</password_sha256_hex>
+            <networks><ip>127.0.0.1</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT ALL ON logd.*</query>
+                <query>GRANT SELECT ON system.*</query>
+            </grants>
+        </logd>
+    </users>
+</clickhouse>

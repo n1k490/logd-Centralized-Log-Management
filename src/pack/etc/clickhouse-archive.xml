@@ -1,0 +1,11 @@
+<!-- logd: /etc/clickhouse-server/config.d/logd-archive.xml. The archive lives on its own disk. -->
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <archive><path>@DIR@/clickhouse/</path></archive>
+        </disks>
+        <policies>
+            <archive><volumes><main><disk>archive</disk></main></volumes></archive>
+        </policies>
+    </storage_configuration>
+</clickhouse>

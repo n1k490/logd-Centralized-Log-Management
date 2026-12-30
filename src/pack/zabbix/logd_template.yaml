@@ -1,0 +1,174 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-30T08:00:00Z'
+  groups:
+    - uuid: a571c0d144b14fd4a87a9d9b2aa9fcd6
+      name: Templates/Applications
+  templates:
+    - uuid: 04081c58b62e46a2bcf92cb98e37e04c
+      template: 'Logd log server'
+      name: 'Logd log server'
+      description: |
+        The central log server logd sends its alerts and its state itself, so the host needs no interface and no agent.
+        
+        1. Create a host with the same name as in logd under Settings, Notifications, Zabbix (logd by default).
+        2. Link this template to it.
+        3. Switch on Zabbix in logd and send a test.
+        
+        The server of logd must reach the port 10051 of the Zabbix server or proxy.
+      groups:
+        - name: Templates/Applications
+      items:
+        - uuid: 409493dfb2c84f8686386784c38af3c8
+          name: 'logd: Alerts now'
+          type: TRAP
+          key: logd.alerts
+          delay: '0'
+          description: 'Alerts that are not over yet'
+          tags:
+            - tag: component
+              value: logd
+          triggers:
+            - uuid: 376d2daff65c48d7a73c646bcc787466
+              expression: 'nodata(/Logd log server/logd.alerts,5m)=1'
+              name: 'logd: No data for 5 minutes'
+              priority: HIGH
+              description: 'logd sends its state every minute. Now it is off, or it cannot reach Zabbix.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 2fa1fcd1a46843588d4b03a6ff46b4e7
+          name: 'logd: Database'
+          type: TRAP
+          key: logd.database
+          delay: '0'
+          description: '1: new logs are stored, 0: they wait on disk'
+          valuemap:
+            name: 'logd database'
+          tags:
+            - tag: component
+              value: logd
+        - uuid: f5b47f0a76314f848bc790ae1a02f0d1
+          name: 'logd: Free space, the fullest disk'
+          type: TRAP
+          key: logd.disk.free
+          delay: '0'
+          value_type: FLOAT
+          units: '%'
+          description: 'Of all disks with logs'
+          tags:
+            - tag: component
+              value: logd
+        - uuid: 0ba799723fec49bbb72ab4f15e525f01
+          name: 'logd: Errors in 5 minutes'
+          type: TRAP
+          key: logd.errors
+          delay: '0'
+          description: 'Without those that are ignored'
+          tags:
+            - tag: component
+              value: logd
+        - uuid: e134b4aaab164ce7a2aaa1bcca1a7edd
+          name: 'logd: Alerts'
+          type: TRAP
+          key: logd.event
+          delay: '0'
+          history: 90d
+          trends: '0'
+          value_type: TEXT
+          description: 'PROBLEM or OK, the number of the alert, high or warning, and the text'
+          tags:
+            - tag: component
+              value: logd
+          triggers:
+            - uuid: 8c1a6de895844a3e83ee3371e9543f33
+              expression: 'find(/Logd log server/logd.event,,"regexp","^PROBLEM[|][0-9]+[|]high[|]")=1'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'find(/Logd log server/logd.event,,"regexp","^OK[|][0-9]+[|]high[|]")=1'
+              correlation_mode: TAG_VALUE
+              correlation_tag: alert
+              name: 'logd: Alert'
+              event_name: '{{ITEM.VALUE}.regsub("^[A-Z]+[|][0-9]+[|][a-z]+[|](.*)$", "\1")}'
+              priority: HIGH
+              description: 'logd has found this. It closes the problem by itself when everything is as usual again.'
+              type: MULTIPLE
+              manual_close: 'YES'
+              tags:
+                - tag: alert
+                  value: '{{ITEM.VALUE}.regsub("^[A-Z]+[|]([0-9]+)[|].*$", "\1")}'
+                - tag: scope
+                  value: notice
+            - uuid: cc90d0862a2949c4b7a6719dd963347e
+              expression: 'find(/Logd log server/logd.event,,"regexp","^PROBLEM[|][0-9]+[|]warning[|]")=1'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'find(/Logd log server/logd.event,,"regexp","^OK[|][0-9]+[|]warning[|]")=1'
+              correlation_mode: TAG_VALUE
+              correlation_tag: alert
+              name: 'logd: Errors'
+              event_name: '{{ITEM.VALUE}.regsub("^[A-Z]+[|][0-9]+[|][a-z]+[|](.*)$", "\1")}'
+              priority: WARNING
+              description: 'logd has found this. It closes the problem by itself when everything is as usual again.'
+              type: MULTIPLE
+              manual_close: 'YES'
+              tags:
+                - tag: alert
+                  value: '{{ITEM.VALUE}.regsub("^[A-Z]+[|]([0-9]+)[|].*$", "\1")}'
+                - tag: scope
+                  value: notice
+        - uuid: f8c78013811748db8ffc444c84be3065
+          name: 'logd: Lines per second'
+          type: TRAP
+          key: logd.lines
+          delay: '0'
+          units: lps
+          description: 'Received logs'
+          tags:
+            - tag: component
+              value: logd
+        - uuid: 46e26c0233c945f585a4755d8a828ec5
+          name: 'logd: Lost logs'
+          type: TRAP
+          key: logd.lost
+          delay: '0'
+          description: 'Since the start of logd, because UDP was too fast'
+          tags:
+            - tag: component
+              value: logd
+        - uuid: 4c968f1b304a4acaa5b62e5a264e024d
+          name: 'logd: Logs that wait on disk'
+          type: TRAP
+          key: logd.queue
+          delay: '0'
+          units: B
+          description: 'They are stored later'
+          tags:
+            - tag: component
+              value: logd
+        - uuid: cb589b7a70224cedab43fdfc133c88b7
+          name: 'logd: Version'
+          type: TRAP
+          key: logd.version
+          delay: '0'
+          history: 90d
+          trends: '0'
+          value_type: CHAR
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: logd
+      tags:
+        - tag: class
+          value: software
+        - tag: target
+          value: logd
+      valuemaps:
+        - uuid: 40cb7ab37f8e421f9d3a17f390e577f3
+          name: 'logd database'
+          mappings:
+            - value: '0'
+              newvalue: 'Off'
+            - value: '1'
+              newvalue: 'On'
