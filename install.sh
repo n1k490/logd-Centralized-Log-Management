@@ -4,6 +4,7 @@
 #   ./install.sh                          ყველაფერი ერთ დისკზე
 #   ./install.sh --archive-dir /archive   არქივი ცალკე დისკზე. ამის არჩევა შეიძლება, სანამ არქივი ცარიელია
 #
+# logd ამ სერვერზე აეწყობა, კოდი src/-შია. თუ Go არ აყენია ან ძველია, სკრიპტი go.dev-იდან გადმოწერს და დააყენებს.
 # ხელახლა გაშვება პროგრამას აახლებს. პარამეტრებს, პაროლებს, მომხმარებლებსა და ლოგებს არ ეხება.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,7 +16,7 @@ archive=
 while [ $# -gt 0 ]; do
     case $1 in
         --archive-dir) archive=${2:-}; [ -n "$archive" ] || die "--archive-dir-ს საქაღალდე სჭირდება"; shift 2 ;;
-        -h | --help) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        -h | --help) sed -n '2,8s/^# \{0,1\}//p' "${0##*/}"; exit 0 ;;
         *) die "უცნობი პარამეტრი: $1" ;;
     esac
 done
@@ -27,6 +28,80 @@ if [ -n "$archive" ]; then
     case $archive in /*) ;; *) die "--archive-dir სრული გზა უნდა იყოს, მაგალითად /archive" ;; esac
     [ -d "$archive" ] || die "$archive არ არსებობს. ჯერ დისკი მიამაგრე."
     archive=${archive%/}
+fi
+
+# ---------- Go და აწყობა. თუ აქ რამე ვერ მოხერხდა, უკვე დაყენებული logd უცვლელი რჩება ----------
+go_ver=1.27.5 # ამით შემოწმდა logd. უფრო ძველს, როგორც წესი, უსაფრთხოების შესწორებები აკლია, ისინი კი logd-ის შიგნით ხვდება
+go_sum=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 # go1.27.5.linux-amd64.tar.gz, გამოქვეყნებულია go.dev/dl-ზე
+logd_sum=5a20383917bdba68b0c8115831ca925d1e0ee5d519e9eabe783aa2683c3ef3b9 # ამ კოდიდან ამ Go-თი ზუსტად ეს ფაილი უნდა გამოვიდეს
+
+room() { [ "$(df -m --output=avail "$1" | tail -n 1)" -ge "$2" ] || die "$1-ში $2 MB თავისუფალი ადგილი სჭირდება"; }
+room /var/tmp 250
+tmp=$(mktemp -d /var/tmp/logd.XXXXXX)
+unpacked=
+trap 'rm -rf "${tmp:?}" ${unpacked:+"$unpacked"} /usr/local/bin/logd.new' EXIT
+# runs Go without the settings of this server, so that they cannot change the result
+clean() { env -i PATH=/usr/bin:/bin HOME="$tmp" TMPDIR="$tmp" GOTOOLCHAIN=local GOPROXY=off GOWORK=off "$@"; }
+mkdir -p "$tmp/.config/go/telemetry"
+echo off >"$tmp/.config/go/telemetry/mode" # else Go still writes here in the background while the directory is removed
+
+# finds a Go that is new enough. The answer of Red Hat's Go is longer: go1.25.3 (Red Hat 1.25.3-1.el9_7)
+find_go() {
+    local g v seen=
+    for g in $(PATH=$PATH:/usr/local/go/bin:/usr/local/go$go_ver/bin type -aP go); do
+        g=$(readlink -f "$g")
+        case $seen in *" $g "*) continue ;; esac
+        seen+=" $g "
+        v=$(clean "$g" env GOVERSION 2>/dev/null | sed -n 's/^go\([0-9][0-9.]*\).*/\1/p') || true
+        [ -n "$v" ] || continue
+        if [ "$(printf '%s\n' "$go_ver" "$v" | sort -V | head -n 1)" = "$go_ver" ]; then
+            go=$g
+            return
+        fi
+        echo "$g ძველია: $v, საჭიროა $go_ver ან ახალი"
+    done
+    return 1
+}
+
+if ! find_go; then
+    say "Go $go_ver-ის დაყენება"
+    room /usr/local 300
+    file=go$go_ver.linux-amd64.tar.gz
+    if [ -f "$file" ]; then
+        echo "$file უკვე აქ არის"
+    else
+        curl -#fL --retry 2 --connect-timeout 10 -o "$tmp/$file" "https://go.dev/dl/$file" ||
+            die "Go ვერ გადმოიწერა. გადმოწერე სხვა კომპიუტერზე: https://go.dev/dl/$file, ჩადე install.sh-ის გვერდით და თავიდან გაუშვი."
+        file=$tmp/$file
+    fi
+    [ "$(sha256sum <"$file" | cut -d' ' -f1)" = "$go_sum" ] || die "${file##*/} დაზიანებულია: ჰეში go.dev-ზე გამოქვეყნებულს არ ემთხვევა"
+    unpacked=$(mktemp -d /usr/local/.go.XXXXXX)
+    tar -C "$unpacked" --no-same-owner -xzf "$file" || die "Go ვერ გაიშალა, მიზეზი ზემოთ წერია"
+    # ადრე ამ სკრიპტის დაყენებულ Go-ს ცვლის (.logd-ით იცნობს), სხვის დაყენებულს არ ეხება
+    touch "$unpacked/go/.logd"
+    for old in /usr/local/go*/.logd; do
+        if [ -e "$old" ]; then rm -rf "${old%/.logd}"; fi
+    done
+    dir=/usr/local/go
+    if [ -e "$dir" ] || [ -L "$dir" ]; then dir=/usr/local/go$go_ver; fi
+    mv -T "$unpacked/go" "$dir" || die "$dir უკვე არსებობს, მაგრამ იქ Go $go_ver არ მუშაობს. წაშალე და თავიდან გაუშვი."
+    if command -v restorecon >/dev/null; then restorecon -R "$dir"; fi
+    go=$dir/bin/go
+    echo "დაყენდა: $dir"
+fi
+
+say "logd-ის აწყობა"
+by=$(clean "$go" env GOVERSION)
+echo "$by, $go. დაახლოებით ნახევარი წუთი სჭირდება."
+(cd src && clean CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOCACHE="$tmp/cache" nice "$go" build -trimpath -buildvcs=false -ldflags '-s -w' -o "$tmp/logd" .) || die "logd ვერ აეწყო, მიზეზი ზემოთ წერია"
+install -m 0755 "$tmp/logd" /usr/local/bin/logd.new # /var/tmp-იდან გაშვება ზოგ სერვერზე აკრძალულია
+/usr/local/bin/logd.new version || die "აწყობილი logd არ ეშვება"
+if [ "$by" = "go$go_ver" ]; then
+    if [ "$(sha256sum <"$tmp/logd" | cut -d' ' -f1)" = "$logd_sum" ]; then
+        echo "ზუსტად ის ფაილი გამოვიდა, რომელიც შემოწმებულია"
+    else
+        echo "შემოწმებული ფაილისგან განსხვავდება. თუ src/-ში კოდი შეცვალე, ეს ნორმალურია."
+    fi
 fi
 
 if ! rpm -q clickhouse-server >/dev/null 2>&1; then
@@ -111,7 +186,6 @@ say "logd"
 install -d /etc/sysctl.d
 printf '# logd: room for bursts of UDP syslog\nnet.core.rmem_max = 67108864\n' >/etc/sysctl.d/90-logd.conf
 sysctl -q -p /etc/sysctl.d/90-logd.conf || echo "net.core.rmem_max ვერ შეიცვალა"
-install -m 0755 logd /usr/local/bin/logd.new
 mv -f /usr/local/bin/logd.new /usr/local/bin/logd
 install -m 0644 etc/logd.service /etc/systemd/system/logd.service
 if command -v restorecon >/dev/null; then restorecon -R /usr/local/bin/logd /etc/systemd/system/logd.service /etc/logd /var/lib/logd ${archive:+"$archive/clickhouse"}; fi
